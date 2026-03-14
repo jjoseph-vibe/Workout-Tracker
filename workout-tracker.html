@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lift">
+<meta name="theme-color" content="#0a0a0a">
+<title>Lift — Workout Tracker</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+:root {
+  --bg: #0a0a0a; --surface: #161616; --surface2: #1e1e1e; --surface3: #282828;
+  --text: #f0f0f0; --text2: #999; --accent: #4ade80; --accent2: #22c55e;
+  --red: #ef4444; --orange: #f97316; --blue: #3b82f6;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'SF Pro','Segoe UI',sans-serif; min-height:100vh; padding-top:var(--safe-top); padding-bottom:calc(70px + var(--safe-bottom)); overflow-x:hidden; }
+button { font-family:inherit; border:none; cursor:pointer; background:none; color:var(--text); }
+input, select { font-family:inherit; background:var(--surface2); color:var(--text); border:1px solid var(--surface3); border-radius:10px; padding:12px 14px; font-size:16px; width:100%; outline:none; }
+input:focus, select:focus { border-color:var(--accent); }
+
+/* Nav */
+.nav { position:fixed; bottom:0; left:0; right:0; background:var(--surface); border-top:1px solid var(--surface2); display:flex; padding-bottom:var(--safe-bottom); z-index:100; }
+.nav button { flex:1; padding:10px 0 8px; display:flex; flex-direction:column; align-items:center; gap:4px; font-size:10px; color:var(--text2); transition:color .2s; }
+.nav button.active { color:var(--accent); }
+.nav svg { width:24px; height:24px; }
+
+/* Header */
+.header { padding:16px 20px 12px; }
+.header h1 { font-size:28px; font-weight:700; }
+.header p { color:var(--text2); font-size:14px; margin-top:2px; }
+
+/* Cards */
+.card { background:var(--surface); border-radius:14px; margin:0 16px 12px; padding:16px; }
+.card-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+.card-title { font-size:15px; font-weight:600; }
+.badge { font-size:12px; padding:4px 10px; border-radius:20px; background:var(--surface3); color:var(--text2); }
+.badge.green { background:rgba(74,222,128,.15); color:var(--accent); }
+.badge.red { background:rgba(239,68,68,.15); color:var(--red); }
+
+/* Workout Screen */
+.workout-exercise { background:var(--surface); border-radius:14px; margin:0 16px 12px; overflow:hidden; }
+.workout-exercise-header { padding:14px 16px; display:flex; justify-content:space-between; align-items:center; }
+.workout-exercise-name { font-weight:600; font-size:15px; }
+.workout-exercise-weight { color:var(--accent); font-size:14px; font-weight:500; }
+.set-row { display:flex; align-items:center; padding:10px 16px; border-top:1px solid var(--surface2); gap:12px; }
+.set-number { width:28px; height:28px; border-radius:50%; background:var(--surface3); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; color:var(--text2); flex-shrink:0; }
+.set-row.done .set-number { background:var(--accent); color:var(--bg); }
+.set-detail { flex:1; font-size:14px; color:var(--text2); }
+.set-row.done .set-detail { color:var(--text); }
+.set-check { width:36px; height:36px; border-radius:50%; border:2px solid var(--surface3); display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all .2s; }
+.set-row.done .set-check { border-color:var(--accent); background:var(--accent); }
+.set-check svg { width:18px; height:18px; opacity:0; transition:opacity .2s; }
+.set-row.done .set-check svg { opacity:1; }
+
+/* Exercise Picker */
+.exercise-list { margin:0 16px; }
+.exercise-item { background:var(--surface); border-radius:12px; padding:14px 16px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; }
+.exercise-item-name { font-size:15px; font-weight:500; }
+.exercise-item-detail { font-size:13px; color:var(--text2); margin-top:2px; }
+.exercise-item-add { width:32px; height:32px; border-radius:50%; background:var(--accent); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.exercise-item-add svg { width:18px; height:18px; color:var(--bg); }
+
+/* Stats */
+.stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 16px 12px; }
+.stat-card { background:var(--surface); border-radius:14px; padding:16px; }
+.stat-value { font-size:24px; font-weight:700; }
+.stat-label { font-size:12px; color:var(--text2); margin-top:4px; }
+.stat-trend { font-size:12px; margin-top:6px; }
+.stat-trend.up { color:var(--accent); }
+.stat-trend.down { color:var(--red); }
+
+/* Progress Chart */
+.chart-container { position:relative; height:200px; margin:0 16px 12px; background:var(--surface); border-radius:14px; padding:16px; overflow:hidden; }
+.chart-canvas { width:100%; height:100%; }
+
+/* Buttons */
+.btn { display:flex; align-items:center; justify-content:center; gap:8px; padding:14px 24px; border-radius:12px; font-size:16px; font-weight:600; width:100%; transition:all .15s; }
+.btn-primary { background:var(--accent); color:var(--bg); }
+.btn-primary:active { background:var(--accent2); transform:scale(.98); }
+.btn-secondary { background:var(--surface2); color:var(--text); }
+.btn-danger { background:rgba(239,68,68,.15); color:var(--red); }
+.btn-sm { padding:10px 16px; font-size:14px; border-radius:10px; }
+
+/* Modal / Sheets */
+.modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:200; display:flex; align-items:flex-end; justify-content:center; }
+.modal-sheet { background:var(--surface); border-radius:20px 20px 0 0; width:100%; max-height:85vh; overflow-y:auto; padding:20px 16px calc(20px + var(--safe-bottom)); }
+.modal-handle { width:36px; height:4px; background:var(--surface3); border-radius:2px; margin:0 auto 16px; }
+.modal-title { font-size:20px; font-weight:700; margin-bottom:16px; text-align:center; }
+
+/* History */
+.history-date { font-size:13px; font-weight:600; color:var(--text2); padding:8px 20px; text-transform:uppercase; letter-spacing:.5px; }
+.history-workout { background:var(--surface); border-radius:14px; margin:0 16px 8px; padding:14px 16px; }
+.history-workout-header { display:flex; justify-content:space-between; align-items:center; }
+.history-workout-count { font-size:13px; color:var(--text2); }
+.history-workout-exercises { margin-top:8px; font-size:13px; color:var(--text2); line-height:1.6; }
+
+/* Tabs */
+.tabs { display:flex; gap:6px; margin:0 16px 12px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.tab { padding:8px 16px; border-radius:20px; font-size:13px; font-weight:500; white-space:nowrap; background:var(--surface); color:var(--text2); }
+.tab.active { background:var(--accent); color:var(--bg); }
+
+/* Timer */
+.timer-bar { position:fixed; top:var(--safe-top); left:0; right:0; background:var(--accent); color:var(--bg); display:flex; align-items:center; justify-content:center; gap:8px; padding:10px; font-weight:600; font-size:14px; z-index:90; }
+.timer-bar button { color:var(--bg); font-weight:600; font-size:13px; padding:4px 12px; border-radius:6px; background:rgba(0,0,0,.15); }
+
+.hidden { display:none !important; }
+.page { display:none; }
+.page.active { display:block; }
+.search-wrap { margin:0 16px 12px; }
+
+/* Strength chart mini */
+.mini-chart { display:flex; align-items:flex-end; gap:3px; height:40px; margin-top:8px; }
+.mini-bar { flex:1; background:var(--accent); border-radius:2px; min-height:2px; opacity:.6; transition:height .3s; }
+.mini-bar:last-child { opacity:1; }
+
+/* Finish summary */
+.finish-stat { text-align:center; padding:20px 0; }
+.finish-stat .big { font-size:48px; font-weight:700; color:var(--accent); }
+.finish-stat .label { font-size:14px; color:var(--text2); margin-top:4px; }
+.finish-exercises { margin-top:16px; }
+.finish-exercise-row { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--surface2); font-size:14px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ==================== DATA LAYER ====================
+const STORAGE_KEY = 'lift_data_v2';
+
+function loadData() {
+  try {
+    const d = localStorage.getItem(STORAGE_KEY);
+    if (d) return JSON.parse(d);
+  } catch(e) {}
+  return { workouts: [], exercises: getDefaultExercises(), currentWorkout: null };
+}
+
+function saveData(data) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch(e) {}
+}
+
+function getDefaultExercises() {
+  return [
+    { id:'bench_press', name:'Bench Press', category:'Push', lastWeight:225 },
+    { id:'chest_press', name:'Chest Press', category:'Push', lastWeight:225 },
+    { id:'pec_fly', name:'Pec Fly', category:'Push', lastWeight:205 },
+    { id:'incline_press', name:'Incline Press', category:'Push', lastWeight:205 },
+    { id:'decline_press', name:'Decline Press Machine', category:'Push', lastWeight:60 },
+    { id:'cable_crossover', name:'Cable Crossovers', category:'Push', lastWeight:80 },
+    { id:'shoulder_press', name:'Shoulder Press', category:'Push', lastWeight:60 },
+    { id:'military_press', name:'Military Press', category:'Push', lastWeight:135 },
+    { id:'lateral_raise', name:'Lateral Raises', category:'Push', lastWeight:45 },
+    { id:'rear_delt', name:'Rear Delts', category:'Pull', lastWeight:145 },
+    { id:'lat_pulldown', name:'Lat Pulldowns', category:'Pull', lastWeight:205 },
+    { id:'seated_row', name:'Seated Rows', category:'Pull', lastWeight:175 },
+    { id:'iso_lateral_row', name:'ISO Lateral Rows', category:'Pull', lastWeight:90 },
+    { id:'preacher_curl', name:'Preacher Curls', category:'Arms', lastWeight:100 },
+    { id:'21s', name:'21s Curls', category:'Arms', lastWeight:90 },
+    { id:'cable_curl', name:'Cable Curls', category:'Arms', lastWeight:62 },
+    { id:'straight_curl', name:'Straight Curls', category:'Arms', lastWeight:80 },
+    { id:'tricep_pulldown', name:'Tricep Pulldowns', category:'Arms', lastWeight:57 },
+    { id:'overhead_tricep', name:'Overhead Tricep Extensions', category:'Arms', lastWeight:70 },
+    { id:'assisted_dip', name:'Assisted Dips', category:'Push', lastWeight:120 },
+    { id:'leg_extension', name:'Leg Extensions', category:'Legs', lastWeight:125 },
+    { id:'leg_curl', name:'Hamstring Curls', category:'Legs', lastWeight:140 },
+    { id:'leg_press', name:'Leg Press', category:'Legs', lastWeight:270 },
+    { id:'shrug', name:'Shrugs', category:'Pull', lastWeight:90 },
+    { id:'shoulder_rotation', name:'Shoulder Rotations', category:'Push', lastWeight:30 },
+    { id:'twists', name:'Twists', category:'Core', lastWeight:100 },
+    { id:'kettlebell_swing', name:'Kettlebell Swings', category:'Full Body', lastWeight:35 },
+    { id:'forearm', name:'Forearms', category:'Arms', lastWeight:0 },
+  ];
+}
+
+// Import Jared's historical workouts
+function getHistoricalWorkouts() {
+  const h = [
+    { date:'2025-01-02', exercises:[{name:'Bench Press',sets:3,weight:185},{name:'Chest Press',sets:4,weight:115},{name:'Pec Fly',sets:3,weight:145},{name:'Lat Pulldowns',sets:4,weight:0},{name:'Rear Delts',sets:3,weight:130}]},
+    { date:'2025-01-03', exercises:[{name:'Shoulder Press',sets:3,weight:80},{name:'Shoulder Press (DB)',sets:5,weight:50},{name:'Lateral Raises',sets:3,weight:40},{name:'Rear Delts',sets:3,weight:100},{name:'21s Curls',sets:3,weight:60},{name:'Preacher Curls',sets:3,weight:60}]},
+    { date:'2025-01-11', exercises:[{name:'Pec Fly',sets:4,weight:160},{name:'Chest Press',sets:3,weight:165},{name:'Decline Press Machine',sets:3,weight:50},{name:'Incline Press',sets:3,weight:50},{name:'Lat Pulldowns',sets:3,weight:90},{name:'Rear Delts',sets:3,weight:130}]},
+    { date:'2025-01-13', exercises:[{name:'Chest Press',sets:3,weight:185},{name:'Pec Fly',sets:3,weight:175},{name:'Decline Press Machine',sets:3,weight:50},{name:'Incline Press',sets:3,weight:60},{name:'Lat Pulldowns',sets:3,weight:175},{name:'ISO Lateral Rows',sets:3,weight:90},{name:'Rear Delts',sets:3,weight:145}]},
+    { date:'2025-01-21', exercises:[{name:'Pec Fly',sets:3,weight:175},{name:'Chest Press',sets:3,weight:205},{name:'Incline Press',sets:3,weight:60},{name:'Decline Press Machine',sets:3,weight:60},{name:'Lat Pulldowns',sets:3,weight:175},{name:'Rear Delts',sets:3,weight:145}]},
+    { date:'2025-01-25', exercises:[{name:'Pec Fly',sets:3,weight:190},{name:'Chest Press',sets:3,weight:205},{name:'Incline Press',sets:3,weight:185},{name:'Lat Pulldowns',sets:3,weight:190}]},
+    { date:'2025-02-06', exercises:[{name:'Pec Fly',sets:3,weight:205},{name:'Incline Press',sets:3,weight:185},{name:'Lat Pulldowns',sets:3,weight:205},{name:'Rear Delts',sets:3,weight:145}]},
+    { date:'2025-02-08', exercises:[{name:'Shoulder Press',sets:3,weight:60},{name:'Lateral Raises',sets:3,weight:45},{name:'Rear Delts',sets:3,weight:145},{name:'Preacher Curls',sets:3,weight:80}]},
+    { date:'2025-02-13', exercises:[{name:'Pec Fly',sets:3,weight:205},{name:'Rear Delts',sets:3,weight:165},{name:'Chest Press',sets:3,weight:225},{name:'Lat Pulldowns',sets:3,weight:0}]},
+    { date:'2025-03-10', exercises:[{name:'Chest Press',sets:3,weight:205},{name:'Lat Pulldowns',sets:3,weight:175},{name:'Pec Fly',sets:3,weight:190},{name:'Rear Delts',sets:3,weight:160},{name:'Incline Press',sets:3,weight:0}]},
+    { date:'2025-04-15', exercises:[{name:'Chest Press',sets:3,weight:205},{name:'Pec Fly',sets:3,weight:190},{name:'Lat Pulldowns',sets:3,weight:160},{name:'Seated Rows',sets:3,weight:90},{name:'Rear Delts',sets:3,weight:130}]},
+    { date:'2025-04-21', exercises:[{name:'Incline Press',sets:3,weight:90},{name:'Shoulder Press',sets:3,weight:50},{name:'Lateral Raises',sets:3,weight:45}]},
+    { date:'2025-04-22', exercises:[{name:'Chest Press',sets:3,weight:205},{name:'Pec Fly',sets:3,weight:190},{name:'Lat Pulldowns',sets:3,weight:170},{name:'Incline Press',sets:3,weight:185}]},
+    { date:'2025-04-29', exercises:[{name:'Chest Press',sets:3,weight:205},{name:'Pec Fly',sets:3,weight:205},{name:'Rear Delts',sets:3,weight:130}]},
+    { date:'2025-05-01', exercises:[{name:'Shoulder Press',sets:3,weight:50},{name:'Lateral Raises',sets:3,weight:45}]},
+    { date:'2025-05-07', exercises:[{name:'Pec Fly',sets:3,weight:205},{name:'Lat Pulldowns',sets:4,weight:190},{name:'Incline Press',sets:3,weight:205},{name:'Rear Delts',sets:3,weight:145}]},
+    { date:'2025-05-09', exercises:[{name:'Shoulder Press',sets:4,weight:50},{name:'Lateral Raises',sets:3,weight:45},{name:'Rear Delts',sets:3,weight:145},{name:'Preacher Curls',sets:3,weight:80}]},
+    { date:'2025-05-12', exercises:[{name:'Chest Press',sets:3,weight:225},{name:'Lat Pulldowns',sets:3,weight:170},{name:'Pec Fly',sets:3,weight:205},{name:'Rear Delts',sets:3,weight:145}]},
+    { date:'2025-05-13', exercises:[{name:'Shoulder Press',sets:3,weight:50},{name:'Lateral Raises',sets:3,weight:45},{name:'Rear Delts',sets:3,weight:145},{name:'Preacher Curls',sets:3,weight:80}]},
+    { date:'2025-05-28', exercises:[{name:'Pec Fly',sets:3,weight:205},{name:'Lat Pulldowns',sets:3,weight:0},{name:'Chest Press',sets:3,weight:205},{name:'Rear Delts',sets:3,weight:145}]},
+    { date:'2025-05-29', exercises:[{name:'Shoulder Press',sets:3,weight:50},{name:'Lateral Raises',sets:3,weight:45}]},
+    { date:'2025-06-11', exercises:[{name:'Pec Fly',sets:3,weight:190},{name:'Rear Delts',sets:3,weight:145},{name:'Incline Press',sets:3,weight:205},{name:'Lat Pulldowns',sets:3,weight:0}]},
+    { date:'2025-07-08', exercises:[{name:'Lat Pulldowns',sets:4,weight:160},{name:'Chest Press',sets:3,weight:205},{name:'Seated Rows',sets:3,weight:115},{name:'Pec Fly',sets:3,weight:195},{name:'Rear Delts',sets:3,weight:130}]},
+    { date:'2025-07-09', exercises:[{name:'Shoulder Press',sets:4,weight:50},{name:'Lateral Raises',sets:4,weight:45},{name:'Rear Delts',sets:4,weight:145}]},
+    { date:'2025-07-16', exercises:[{name:'Chest Press',sets:4,weight:130},{name:'Lat Pulldowns',sets:4,weight:160},{name:'Pec Fly',sets:4,weight:205}]},
+    { date:'2025-07-25', exercises:[{name:'Pec Fly',sets:3,weight:200},{name:'Incline Press',sets:3,weight:205},{name:'Lat Pulldowns',sets:3,weight:190}]},
+    { date:'2025-07-26', exercises:[{name:'Shoulder Press',sets:4,weight:55},{name:'Lateral Raises',sets:4,weight:45},{name:'21s Curls',sets:3,weight:70},{name:'Rear Delts',sets:3,weight:145},{name:'Preacher Curls',sets:3,weight:70}]},
+    { date:'2025-07-28', exercises:[{name:'Chest Press',sets:3,weight:205},{name:'Pec Fly',sets:3,weight:205},{name:'Lat Pulldowns',sets:3,weight:175}]},
+    { date:'2025-07-30', exercises:[{name:'Shoulder Press',sets:4,weight:55},{name:'Lateral Raises',sets:3,weight:45},{name:'Rear Delts',sets:3,weight:160},{name:'Tricep Pulldowns',sets:3,weight:50},{name:'21s Curls',sets:3,weight:80}]},
+    { date:'2025-07-31', exercises:[{name:'Pec Fly',sets:3,weight:205},{name:'Chest Press',sets:3,weight:205},{name:'Incline Press',sets:3,weight:205},{name:'Lat Pulldowns',sets:3,weight:190}]},
+    { date:'2025-08-02', exercises:[{name:'Military Press',sets:3,weight:135},{name:'Lateral Raises',sets:3,weight:45},{name:'Rear Delts',sets:3,weight:145},{name:'21s Curls',sets:3,weight:80}]},
+    { date:'2025-08-05', exercises:[{name:'Lat Pulldowns',sets:3,weight:190},{name:'Pec Fly',sets:3,weight:220},{name:'Rear Delts',sets:3,weight:145}]},
+    { date:'2025-08-06', exercises:[{name:'Shoulder Press',sets:3,weight:50},{name:'Lateral Raises',sets:3,weight:45},{name:'Rear Delts',sets:3,weight:145},{name:'Straight Curls',sets:3,weight:80}]},
+    { date:'2025-08-11', exercises:[{name:'Chest Press',sets:3,weight:205},{name:'Pec Fly',sets:3,weight:160}]},
+    { date:'2025-08-12', exercises:[{name:'Shoulder Press',sets:3,weight:50},{name:'Shrugs',sets:3,weight:90},{name:'Lateral Raises',sets:3,weight:45},{name:'Tricep Pulldowns',sets:4,weight:47},{name:'21s Curls',sets:3,weight:80},{name:'Rear Delts',sets:2,weight:160}]},
+    { date:'2025-08-13', exercises:[{name:'Pec Fly',sets:3,weight:205},{name:'Bench Press',sets:3,weight:225},{name:'Lat Pulldowns',sets:4,weight:190}]},
+    { date:'2025-08-14', exercises:[{name:'Leg Extensions',sets:3,weight:65},{name:'Shoulder Press',sets:4,weight:55},{name:'Lateral Raises',sets:3,weight:45},{name:'Shrugs',sets:3,weight:90},{name:'Tricep Pulldowns',sets:3,weight:52}]},
+    { date:'2025-08-18', exercises:[{name:'Incline Press',sets:3,weight:205},{name:'Bench Press',sets:3,weight:225},{name:'Lat Pulldowns',sets:3,weight:190}]},
+    { date:'2025-08-19', exercises:[{name:'Shoulder Press',sets:3,weight:60},{name:'Lateral Raises',sets:3,weight:45},{name:'Shoulder Rotations',sets:3,weight:30},{name:'Straight Curls',sets:3,weight:80},{name:'Tricep Pulldowns',sets:3,weight:52}]},
+    { date:'2025-08-20', exercises:[{name:'Pec Fly',sets:3,weight:190},{name:'Bench Press',sets:3,weight:225},{name:'Incline Press',sets:3,weight:205}]},
+    { date:'2025-08-21', exercises:[{name:'Shoulder Press',sets:3,weight:60},{name:'Lateral Raises',sets:3,weight:45},{name:'Shoulder Rotations',sets:3,weight:30},{name:'Rear Delts',sets:3,weight:145},{name:'Tricep Pulldowns',sets:3,weight:52},{name:'Preacher Curls',sets:3,weight:90}]},
+    { date:'2025-08-25', exercises:[{name:'Pec Fly',sets:3,weight:205},{name:'Bench Press',sets:3,weight:225},{name:'Incline Press',sets:3,weight:205},{name:'Lat Pulldowns',sets:3,weight:0}]},
+    { date:'2025-08-26', exercises:[{name:'Shoulder Press',sets:3,weight:60},{name:'Lateral Raises',sets:3,weight:45},{name:'Shoulder Rotations',sets:3,weight:30},{name:'Cable Curls',sets:3,weight:62},{name:'Rear Delts',sets:3,weight:140},{name:'Tricep Pulldowns',sets:3,weight:52},{name:'Preacher Curls',sets:3,weight:90}]},
+    { date:'2025-08-27', exercises:[{name:'Pec Fly',sets:3,weight:220},{name:'Bench Press',sets:3,weight:225}]},
+    { date:'2025-08-28', exercises:[{name:'Shoulder Press',sets:3,weight:60},{name:'Lateral Raises',sets:3,weight:45},{name:'Shoulder Rotations',sets:3,weight:30},{name:'21s Curls',sets:3,weight:90},{name:'Tricep Pulldowns',sets:3,weight:57}]},
+    { date:'2025-09-01', exercises:[{name:'Lat Pulldowns',sets:3,weight:205},{name:'Pec Fly',sets:3,weight:205},{name:'Bench Press',sets:3,weight:225},{name:'Incline Press',sets:3,weight:205}]},
+    { date:'2025-09-02', exercises:[{name:'Leg Press',sets:3,weight:270},{name:'Leg Extensions',sets:3,weight:105},{name:'Hamstring Curls',sets:3,weight:140},{name:'Preacher Curls',sets:3,weight:100},{name:'Tricep Pulldowns',sets:3,weight:57}]},
+    { date:'2025-09-03', exercises:[{name:'Chest Press',sets:3,weight:225},{name:'Incline Press',sets:3,weight:205},{name:'Pec Fly',sets:3,weight:205},{name:'Lat Pulldowns',sets:3,weight:205}]},
+    { date:'2025-09-04', exercises:[{name:'Shoulder Press',sets:3,weight:60},{name:'Lateral Raises',sets:3,weight:45},{name:'Rear Delts',sets:3,weight:145},{name:'Preacher Curls',sets:3,weight:100},{name:'Tricep Pulldowns',sets:3,weight:57}]},
+    { date:'2025-09-09', exercises:[{name:'Chest Press',sets:3,weight:245},{name:'Pec Fly',sets:3,weight:205},{name:'Lat Pulldowns',sets:3,weight:205},{name:'Seated Rows',sets:3,weight:115},{name:'Rear Delts',sets:3,weight:145}]},
+    { date:'2025-09-10', exercises:[{name:'Leg Extensions',sets:3,weight:105},{name:'Hamstring Curls',sets:3,weight:140},{name:'Tricep Pulldowns',sets:3,weight:65},{name:'Preacher Curls',sets:3,weight:100}]},
+    { date:'2025-09-14', exercises:[{name:'Chest Press',sets:3,weight:225},{name:'Pec Fly',sets:3,weight:205},{name:'Rear Delts',sets:3,weight:145},{name:'Bench Press',sets:3,weight:225}]},
+    { date:'2025-09-15', exercises:[{name:'Shoulder Press',sets:3,weight:55},{name:'Lateral Raises',sets:3,weight:45},{name:'Preacher Curls',sets:3,weight:100},{name:'Rear Delts',sets:3,weight:145},{name:'Cable Curls',sets:3,weight:50}]},
+    { date:'2025-09-23', exercises:[{name:'Chest Press',sets:3,weight:225},{name:'Pec Fly',sets:3,weight:205},{name:'Lat Pulldowns',sets:3,weight:190},{name:'Bench Press',sets:3,weight:225},{name:'Rear Delts',sets:3,weight:145}]},
+    { date:'2025-09-24', exercises:[{name:'Shoulder Press',sets:3,weight:55},{name:'Lateral Raises',sets:3,weight:45},{name:'Tricep Pulldowns',sets:3,weight:57},{name:'Preacher Curls',sets:3,weight:108}]},
+    { date:'2025-09-25', exercises:[{name:'Chest Press',sets:3,weight:225},{name:'Pec Fly',sets:3,weight:225},{name:'Incline Press',sets:3,weight:205},{name:'Lat Pulldowns',sets:3,weight:205}]},
+    { date:'2025-10-01', exercises:[{name:'Chest Press',sets:3,weight:225},{name:'Pec Fly',sets:3,weight:220},{name:'Lat Pulldowns',sets:3,weight:190},{name:'Rear Delts',sets:3,weight:145}]},
+    { date:'2025-10-02', exercises:[{name:'Shoulder Press',sets:3,weight:60},{name:'Lateral Raises',sets:3,weight:45},{name:'Tricep Pulldowns',sets:3,weight:57},{name:'Preacher Curls',sets:3,weight:100}]},
+    { date:'2025-10-06', exercises:[{name:'Chest Press',sets:3,weight:225},{name:'Pec Fly',sets:3,weight:225},{name:'Lat Pulldowns',sets:3,weight:190},{name:'Incline Press',sets:3,weight:140},{name:'Rear Delts',sets:3,weight:145}]},
+    { date:'2025-10-07', exercises:[{name:'Shoulder Press',sets:3,weight:60},{name:'Lateral Raises',sets:3,weight:45},{name:'Rear Delts',sets:3,weight:145},{name:'Preacher Curls',sets:3,weight:100},{name:'Tricep Pulldowns',sets:3,weight:57}]},
+    { date:'2025-10-08', exercises:[{name:'Leg Extensions',sets:3,weight:125},{name:'Tricep Pulldowns',sets:3,weight:62.5},{name:'Preacher Curls',sets:3,weight:110}]},
+    { date:'2025-10-13', exercises:[{name:'Pec Fly',sets:3,weight:205},{name:'Rear Delts',sets:3,weight:145},{name:'Chest Press',sets:3,weight:245},{name:'Lat Pulldowns',sets:3,weight:195}]},
+    { date:'2025-10-15', exercises:[{name:'Shoulder Press',sets:3,weight:60},{name:'Lateral Raises',sets:3,weight:50},{name:'21s Curls',sets:3,weight:90},{name:'Preacher Curls',sets:3,weight:100}]},
+    { date:'2025-10-28', exercises:[{name:'Pec Fly',sets:3,weight:220},{name:'Bench Press',sets:3,weight:225},{name:'Incline Press',sets:3,weight:205},{name:'Seated Rows',sets:3,weight:175}]},
+    { date:'2025-10-30', exercises:[{name:'Shoulder Press',sets:3,weight:60},{name:'Lateral Raises',sets:3,weight:45},{name:'Rear Delts',sets:3,weight:145},{name:'Preacher Curls',sets:3,weight:100},{name:'Lat Pulldowns',sets:3,weight:190},{name:'Tricep Pulldowns',sets:3,weight:57}]},
+    { date:'2025-11-08', exercises:[{name:'Cable Crossovers',sets:3,weight:70},{name:'Lat Pulldowns',sets:3,weight:165},{name:'Kettlebell Swings',sets:3,weight:35}]},
+    { date:'2025-11-12', exercises:[{name:'Shoulder Press',sets:3,weight:60},{name:'21s Curls',sets:3,weight:80},{name:'Lateral Raises',sets:3,weight:45},{name:'Rear Delts',sets:3,weight:145}]},
+    { date:'2025-11-13', exercises:[{name:'Cable Crossovers',sets:3,weight:70},{name:'Tricep Pulldowns',sets:3,weight:100},{name:'Overhead Tricep Extensions',sets:3,weight:70},{name:'Lat Pulldowns',sets:3,weight:160},{name:'Kettlebell Swings',sets:3,weight:35}]},
+    { date:'2025-11-17', exercises:[{name:'Cable Crossovers',sets:3,weight:80},{name:'Straight Curls',sets:3,weight:100},{name:'Lat Pulldowns',sets:3,weight:175},{name:'Lateral Raises',sets:3,weight:45}]},
+    { date:'2025-12-09', exercises:[{name:'Shoulder Press',sets:3,weight:60},{name:'Lateral Raises',sets:3,weight:45},{name:'Lat Pulldowns',sets:3,weight:190}]},
+  ];
+  return h.map(w => ({
+    ...w,
+    id: 'hist_' + w.date,
+    completed: true,
+    duration: 0,
+    exercises: w.exercises.map((e, i) => ({
+      id: w.date + '_' + i,
+      name: e.name,
+      sets: Array.from({length: e.sets}, (_, si) => ({ id: si, weight: e.weight, reps: 10, done: true })),
+    }))
+  }));
+}
+
+// ==================== APP STATE ====================
+let state = loadData();
+if (!state.workouts || state.workouts.length === 0) {
+  state.workouts = getHistoricalWorkouts();
+  state.exercises = getDefaultExercises();
+  state.currentWorkout = null;
+  saveData(state);
+}
+let currentPage = 'home';
+let workoutStartTime = null;
+let restTimer = null;
+let restSeconds = 0;
+let selectedCategory = 'All';
+
+// ==================== ICONS ====================
+const icons = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+  dumbbell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 6.5h11M6.5 17.5h11M2 12h2M20 12h2M4 8v8M20 8v8M6.5 4v3M6.5 17v3M17.5 4v3M17.5 17v3"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>',
+  history: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>',
+  minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+};
+
+// ==================== RENDER ====================
+function render() {
+  const app = document.getElementById('app');
+  let html = '';
+
+  if (state.currentWorkout) {
+    html = renderActiveWorkout();
+  } else {
+    switch(currentPage) {
+      case 'home': html = renderHome(); break;
+      case 'progress': html = renderProgress(); break;
+      case 'history': html = renderHistory(); break;
+    }
+    html += renderNav();
+  }
+  app.innerHTML = html;
+  if (currentPage === 'progress' && !state.currentWorkout) {
+    setTimeout(drawCharts, 50);
+  }
+}
+
+function renderNav() {
+  return `<nav class="nav">
+    <button class="${currentPage==='home'?'active':''}" onclick="navigate('home')">${icons.home}<span>Home</span></button>
+    <button class="${currentPage==='progress'?'active':''}" onclick="navigate('progress')">${icons.chart}<span>Progress</span></button>
+    <button class="${currentPage==='history'?'active':''}" onclick="navigate('history')">${icons.history}<span>History</span></button>
+  </nav>`;
+}
+
+function renderHome() {
+  const totalWorkouts = state.workouts.filter(w => w.completed).length;
+  const thisMonth = state.workouts.filter(w => {
+    const d = new Date(w.date);
+    const now = new Date();
+    return w.completed && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  }).length;
+
+  const lastWorkout = state.workouts.filter(w => w.completed).sort((a,b) => b.date.localeCompare(a.date))[0];
+  const daysSince = lastWorkout ? Math.floor((Date.now() - new Date(lastWorkout.date).getTime()) / 86400000) : 0;
+
+  // Get current streak
+  const streak = getStreak();
+
+  // PRs
+  const prs = getPersonalRecords();
+
+  return `
+    <div class="header">
+      <h1>Lift</h1>
+      <p>${formatDate(new Date())}</p>
+    </div>
+    <div style="padding:0 16px 12px">
+      <button class="btn btn-primary" onclick="startWorkout()" style="font-size:17px;padding:16px;">
+        ${icons.plus} Start Workout
+      </button>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-value">${totalWorkouts}</div>
+        <div class="stat-label">Total Workouts</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">${thisMonth}</div>
+        <div class="stat-label">This Month</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">${daysSince}d</div>
+        <div class="stat-label">Since Last Workout</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">${streak}</div>
+        <div class="stat-label">Week Streak</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Personal Records</span>
+        <span class="badge green">All Time</span>
+      </div>
+      ${prs.slice(0,5).map(pr => `
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--surface2);font-size:14px;">
+          <span>${pr.name}</span>
+          <span style="font-weight:600;color:var(--accent)">${pr.weight} lbs</span>
+        </div>
+      `).join('')}
+    </div>
+    ${lastWorkout ? `
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Last Workout</span>
+        <span class="badge">${formatDateShort(lastWorkout.date)}</span>
+      </div>
+      <div style="font-size:13px;color:var(--text2);line-height:1.8;">
+        ${lastWorkout.exercises.map(e => `${e.name} — ${e.sets.length} sets × ${e.sets[0]?.weight || 0} lbs`).join('<br>')}
+      </div>
+    </div>` : ''}
+  `;
+}
+
+function renderActiveWorkout() {
+  const w = state.currentWorkout;
+  const elapsed = workoutStartTime ? Math.floor((Date.now() - workoutStartTime) / 1000) : 0;
+  const totalSets = w.exercises.reduce((a,e) => a + e.sets.length, 0);
+  const doneSets = w.exercises.reduce((a,e) => a + e.sets.filter(s=>s.done).length, 0);
+
+  return `
+    <div style="background:var(--surface);padding:calc(var(--safe-top) + 12px) 16px 12px;display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div style="font-size:18px;font-weight:700;">Workout</div>
+        <div style="font-size:13px;color:var(--text2);" id="timer">${formatTime(elapsed)}</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-secondary btn-sm" onclick="showExercisePicker()">+ Add</button>
+        <button class="btn btn-primary btn-sm" onclick="finishWorkout()">Finish</button>
+      </div>
+    </div>
+    <div style="padding:4px 16px 8px;">
+      <div style="background:var(--surface2);border-radius:4px;height:6px;overflow:hidden;">
+        <div style="background:var(--accent);height:100%;width:${totalSets?Math.round(doneSets/totalSets*100):0}%;border-radius:4px;transition:width .3s;"></div>
+      </div>
+      <div style="font-size:12px;color:var(--text2);margin-top:4px;">${doneSets}/${totalSets} sets complete</div>
+    </div>
+    ${w.exercises.map((ex, ei) => `
+      <div class="workout-exercise">
+        <div class="workout-exercise-header">
+          <span class="workout-exercise-name">${ex.name}</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="workout-exercise-weight">${ex.sets[0]?.weight || 0} lbs</span>
+            <button onclick="removeExercise(${ei})" style="padding:4px;color:var(--text2);">${icons.trash}</button>
+          </div>
+        </div>
+        ${ex.sets.map((s, si) => `
+          <div class="set-row ${s.done?'done':''}" onclick="toggleSet(${ei},${si})">
+            <div class="set-number">${si+1}</div>
+            <div class="set-detail">
+              <span onclick="event.stopPropagation();editWeight(${ei},${si})" style="cursor:pointer;">${s.weight} lbs</span> ×
+              <span onclick="event.stopPropagation();editReps(${ei},${si})" style="cursor:pointer;">${s.reps} reps</span>
+            </div>
+            <div class="set-check">${icons.check}</div>
+          </div>
+        `).join('')}
+        <div style="display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--surface2);">
+          <button onclick="addSet(${ei})" style="font-size:13px;color:var(--accent);font-weight:500;">+ Add Set</button>
+          ${ex.sets.length > 1 ? `<button onclick="removeSet(${ei})" style="font-size:13px;color:var(--red);font-weight:500;margin-left:auto;">- Remove Set</button>` : ''}
+        </div>
+      </div>
+    `).join('')}
+    <div style="padding:12px 16px;">
+      <button class="btn btn-secondary" onclick="showExercisePicker()" style="margin-bottom:8px;">+ Add Exercise</button>
+      <button class="btn btn-danger" onclick="cancelWorkout()">Cancel Workout</button>
+    </div>
+    <div style="height:40px;"></div>
+    <div id="modal-container"></div>
+  `;
+}
+
+function renderProgress() {
+  const exercises = ['Chest Press','Bench Press','Pec Fly','Lat Pulldowns','Shoulder Press','Rear Delts','Preacher Curls','Incline Press'];
+  return `
+    <div class="header">
+      <h1>Progress</h1>
+      <p>Strength trends over time</p>
+    </div>
+    ${exercises.map(name => {
+      const data = getExerciseHistory(name);
+      if (data.length < 2) return '';
+      const max = Math.max(...data.map(d=>d.weight));
+      const min = Math.min(...data.filter(d=>d.weight>0).map(d=>d.weight));
+      const latest = data[data.length-1].weight;
+      const first = data.find(d=>d.weight>0)?.weight || 0;
+      const change = first > 0 ? latest - first : 0;
+      return `
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">${name}</span>
+            <span class="badge ${change>=0?'green':'red'}">${change>=0?'+':''}${change} lbs</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--text2);margin-bottom:8px;">
+            <span>Max: ${max} lbs</span>
+            <span>Current: ${latest} lbs</span>
+          </div>
+          <canvas id="chart-${name.replace(/\s/g,'_')}" height="120" style="width:100%;"></canvas>
+        </div>
+      `;
+    }).join('')}
+  `;
+}
+
+function renderHistory() {
+  const workouts = [...state.workouts].filter(w => w.completed).sort((a,b) => b.date.localeCompare(a.date));
+  const grouped = {};
+  workouts.forEach(w => {
+    const d = new Date(w.date);
+    const key = d.toLocaleDateString('en-US', { month:'long', year:'numeric' });
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(w);
+  });
+
+  return `
+    <div class="header">
+      <h1>History</h1>
+      <p>${workouts.length} workouts logged</p>
+    </div>
+    ${Object.entries(grouped).map(([month, ws]) => `
+      <div class="history-date">${month} (${ws.length})</div>
+      ${ws.map(w => `
+        <div class="history-workout" onclick="viewWorkout('${w.id}')">
+          <div class="history-workout-header">
+            <span style="font-weight:600;font-size:15px;">${formatDateShort(w.date)}</span>
+            <span class="history-workout-count">${w.exercises.length} exercises</span>
+          </div>
+          <div class="history-workout-exercises">
+            ${w.exercises.map(e => `${e.name} — ${e.sets[0]?.weight || '?'} lbs`).join('<br>')}
+          </div>
+        </div>
+      `).join('')}
+    `).join('')}
+    <div style="height:20px;"></div>
+  `;
+}
+
+// ==================== WORKOUT ACTIONS ====================
+function startWorkout() {
+  state.currentWorkout = {
+    id: 'w_' + Date.now(),
+    date: new Date().toISOString().split('T')[0],
+    exercises: [],
+    completed: false,
+    duration: 0,
+  };
+  workoutStartTime = Date.now();
+  saveData(state);
+  render();
+  // Start timer
+  setInterval(updateTimer, 1000);
+  showExercisePicker();
+}
+
+function updateTimer() {
+  const el = document.getElementById('timer');
+  if (el && workoutStartTime) {
+    el.textContent = formatTime(Math.floor((Date.now() - workoutStartTime) / 1000));
+  }
+}
+
+function showExercisePicker() {
+  const modal = document.getElementById('modal-container') || document.createElement('div');
+  modal.id = 'modal-container';
+  const categories = ['All', ...new Set(state.exercises.map(e => e.category))];
+
+  modal.innerHTML = `
+    <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal-sheet">
+        <div class="modal-handle"></div>
+        <div class="modal-title">Add Exercise</div>
+        <div class="search-wrap">
+          <input type="text" placeholder="Search exercises..." oninput="filterExercises(this.value)" id="exercise-search">
+        </div>
+        <div class="tabs" id="category-tabs">
+          ${categories.map(c => `<button class="tab ${c===selectedCategory?'active':''}" onclick="selectCategory('${c}')">${c}</button>`).join('')}
+        </div>
+        <div class="exercise-list" id="exercise-list">
+          ${renderExerciseList('')}
+        </div>
+        <div style="margin-top:12px;">
+          <button class="btn btn-secondary" onclick="showCustomExercise()">Create Custom Exercise</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  if (!document.getElementById('modal-container').parentNode) {
+    document.getElementById('app').appendChild(modal);
+  }
+}
+
+function renderExerciseList(filter) {
+  return state.exercises
+    .filter(e => (selectedCategory === 'All' || e.category === selectedCategory) &&
+      (!filter || e.name.toLowerCase().includes(filter.toLowerCase())))
+    .map(e => `
+      <div class="exercise-item" onclick="addExercise('${e.id}')">
+        <div>
+          <div class="exercise-item-name">${e.name}</div>
+          <div class="exercise-item-detail">${e.category} · Last: ${e.lastWeight} lbs</div>
+        </div>
+        <div class="exercise-item-add">${icons.plus}</div>
+      </div>
+    `).join('');
+}
+
+function filterExercises(val) {
+  document.getElementById('exercise-list').innerHTML = renderExerciseList(val);
+}
+
+function selectCategory(cat) {
+  selectedCategory = cat;
+  const search = document.getElementById('exercise-search');
+  document.getElementById('exercise-list').innerHTML = renderExerciseList(search?.value || '');
+  document.getElementById('category-tabs').innerHTML = [...new Set(['All', ...state.exercises.map(e => e.category)])]
+    .map(c => `<button class="tab ${c===cat?'active':''}" onclick="selectCategory('${c}')">${c}</button>`).join('');
+}
+
+function addExercise(exerciseId) {
+  const ex = state.exercises.find(e => e.id === exerciseId);
+  if (!ex) return;
+  state.currentWorkout.exercises.push({
+    id: exerciseId + '_' + Date.now(),
+    name: ex.name,
+    sets: [
+      { id: 0, weight: ex.lastWeight, reps: 10, done: false },
+      { id: 1, weight: ex.lastWeight, reps: 10, done: false },
+      { id: 2, weight: ex.lastWeight, reps: 10, done: false },
+    ]
+  });
+  saveData(state);
+  closeModal();
+  render();
+}
+
+function showCustomExercise() {
+  const modal = document.getElementById('modal-container');
+  modal.innerHTML = `
+    <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal-sheet">
+        <div class="modal-handle"></div>
+        <div class="modal-title">New Exercise</div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <input type="text" placeholder="Exercise name" id="custom-name">
+          <select id="custom-category">
+            <option value="Push">Push</option>
+            <option value="Pull">Pull</option>
+            <option value="Arms">Arms</option>
+            <option value="Legs">Legs</option>
+            <option value="Core">Core</option>
+            <option value="Full Body">Full Body</option>
+          </select>
+          <input type="number" placeholder="Starting weight (lbs)" id="custom-weight" inputmode="numeric">
+          <button class="btn btn-primary" onclick="createCustomExercise()">Add Exercise</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function createCustomExercise() {
+  const name = document.getElementById('custom-name').value.trim();
+  const category = document.getElementById('custom-category').value;
+  const weight = parseFloat(document.getElementById('custom-weight').value) || 0;
+  if (!name) return;
+
+  const id = name.toLowerCase().replace(/\s+/g, '_') + '_' + Date.now();
+  state.exercises.push({ id, name, category, lastWeight: weight });
+  saveData(state);
+  closeModal();
+  addExercise(id);
+}
+
+function closeModal() {
+  const modal = document.getElementById('modal-container');
+  if (modal) modal.innerHTML = '';
+}
+
+function toggleSet(ei, si) {
+  const set = state.currentWorkout.exercises[ei].sets[si];
+  set.done = !set.done;
+  saveData(state);
+  // Haptic feedback
+  if (navigator.vibrate) navigator.vibrate(set.done ? 30 : 15);
+  render();
+}
+
+function addSet(ei) {
+  const ex = state.currentWorkout.exercises[ei];
+  const lastSet = ex.sets[ex.sets.length - 1];
+  ex.sets.push({ id: ex.sets.length, weight: lastSet.weight, reps: lastSet.reps, done: false });
+  saveData(state);
+  render();
+}
+
+function removeSet(ei) {
+  const ex = state.currentWorkout.exercises[ei];
+  if (ex.sets.length > 1) ex.sets.pop();
+  saveData(state);
+  render();
+}
+
+function removeExercise(ei) {
+  state.currentWorkout.exercises.splice(ei, 1);
+  saveData(state);
+  render();
+}
+
+function editWeight(ei, si) {
+  const set = state.currentWorkout.exercises[ei].sets[si];
+  const modal = document.getElementById('modal-container');
+  modal.innerHTML = `
+    <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal-sheet">
+        <div class="modal-handle"></div>
+        <div class="modal-title">Set Weight</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:20px;padding:20px 0;">
+          <button class="btn btn-secondary" style="width:56px;height:56px;border-radius:50%;font-size:24px;padding:0;" onclick="adjustWeight(${ei},${si},-5)">-5</button>
+          <div style="text-align:center;">
+            <input type="number" id="weight-input" value="${set.weight}" inputmode="decimal"
+              style="width:120px;text-align:center;font-size:32px;font-weight:700;padding:12px;background:var(--surface2);"
+              onchange="setWeight(${ei},${si},this.value)">
+            <div style="font-size:14px;color:var(--text2);margin-top:4px;">lbs</div>
+          </div>
+          <button class="btn btn-secondary" style="width:56px;height:56px;border-radius:50%;font-size:24px;padding:0;" onclick="adjustWeight(${ei},${si},5)">+5</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:16px;">
+          ${[2.5, 5, 10, 15, 25].map(n => `<button class="btn btn-secondary btn-sm" style="width:auto;" onclick="adjustWeight(${ei},${si},${n})">+${n}</button>`).join('')}
+        </div>
+        <button class="btn btn-primary" onclick="applyWeightToAll(${ei});closeModal();render();">Apply to All Sets</button>
+        <button class="btn btn-secondary" style="margin-top:8px;" onclick="closeModal();render();">Done</button>
+      </div>
+    </div>
+  `;
+}
+
+function adjustWeight(ei, si, delta) {
+  const set = state.currentWorkout.exercises[ei].sets[si];
+  set.weight = Math.max(0, set.weight + delta);
+  saveData(state);
+  const input = document.getElementById('weight-input');
+  if (input) input.value = set.weight;
+}
+
+function setWeight(ei, si, val) {
+  state.currentWorkout.exercises[ei].sets[si].weight = parseFloat(val) || 0;
+  saveData(state);
+}
+
+function applyWeightToAll(ei) {
+  const ex = state.currentWorkout.exercises[ei];
+  const weight = ex.sets[0]?.weight || 0;
+  ex.sets.forEach(s => s.weight = weight);
+  saveData(state);
+}
+
+function editReps(ei, si) {
+  const set = state.currentWorkout.exercises[ei].sets[si];
+  const modal = document.getElementById('modal-container');
+  modal.innerHTML = `
+    <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal-sheet">
+        <div class="modal-handle"></div>
+        <div class="modal-title">Set Reps</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:20px;padding:20px 0;">
+          <button class="btn btn-secondary" style="width:56px;height:56px;border-radius:50%;font-size:24px;padding:0;" onclick="adjustReps(${ei},${si},-1)">-1</button>
+          <div style="text-align:center;">
+            <input type="number" id="reps-input" value="${set.reps}" inputmode="numeric"
+              style="width:100px;text-align:center;font-size:32px;font-weight:700;padding:12px;background:var(--surface2);"
+              onchange="setReps(${ei},${si},this.value)">
+            <div style="font-size:14px;color:var(--text2);margin-top:4px;">reps</div>
+          </div>
+          <button class="btn btn-secondary" style="width:56px;height:56px;border-radius:50%;font-size:24px;padding:0;" onclick="adjustReps(${ei},${si},1)">+1</button>
+        </div>
+        <button class="btn btn-primary" onclick="closeModal();render();">Done</button>
+      </div>
+    </div>
+  `;
+}
+
+function adjustReps(ei, si, delta) {
+  const set = state.currentWorkout.exercises[ei].sets[si];
+  set.reps = Math.max(1, set.reps + delta);
+  saveData(state);
+  const input = document.getElementById('reps-input');
+  if (input) input.value = set.reps;
+}
+
+function setReps(ei, si, val) {
+  state.currentWorkout.exercises[ei].sets[si].reps = parseInt(val) || 1;
+  saveData(state);
+}
+
+function finishWorkout() {
+  const w = state.currentWorkout;
+  if (!w || w.exercises.length === 0) { cancelWorkout(); return; }
+
+  w.completed = true;
+  w.duration = workoutStartTime ? Math.floor((Date.now() - workoutStartTime) / 1000) : 0;
+
+  // Update exercise last weights
+  w.exercises.forEach(ex => {
+    const maxWeight = Math.max(...ex.sets.filter(s=>s.done).map(s=>s.weight), 0);
+    const dbEx = state.exercises.find(e => e.name === ex.name);
+    if (dbEx && maxWeight > 0) dbEx.lastWeight = maxWeight;
+  });
+
+  state.workouts.push(w);
+  state.currentWorkout = null;
+  workoutStartTime = null;
+  saveData(state);
+
+  // Show summary
+  showFinishSummary(w);
+}
+
+function showFinishSummary(w) {
+  const totalSets = w.exercises.reduce((a,e) => a + e.sets.filter(s=>s.done).length, 0);
+  const totalVolume = w.exercises.reduce((a,e) => a + e.sets.filter(s=>s.done).reduce((b,s) => b + s.weight * s.reps, 0), 0);
+
+  document.getElementById('app').innerHTML = `
+    <div style="padding:calc(var(--safe-top) + 40px) 16px 40px;text-align:center;">
+      <div style="font-size:48px;margin-bottom:8px;">&#128170;</div>
+      <h1 style="font-size:28px;margin-bottom:24px;">Workout Complete</h1>
+      <div class="stat-grid" style="margin:0 0 24px;">
+        <div class="stat-card">
+          <div class="stat-value">${formatTime(w.duration)}</div>
+          <div class="stat-label">Duration</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">${totalSets}</div>
+          <div class="stat-label">Sets Done</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">${w.exercises.length}</div>
+          <div class="stat-label">Exercises</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">${(totalVolume/1000).toFixed(1)}k</div>
+          <div class="stat-label">Volume (lbs)</div>
+        </div>
+      </div>
+      <div class="card" style="margin:0 0 16px;text-align:left;">
+        ${w.exercises.map(e => {
+          const doneSets = e.sets.filter(s=>s.done);
+          return `<div class="finish-exercise-row">
+            <span>${e.name}</span>
+            <span style="color:var(--text2)">${doneSets.length} × ${doneSets[0]?.weight || 0} lbs</span>
+          </div>`;
+        }).join('')}
+      </div>
+      <button class="btn btn-primary" onclick="currentPage='home';render();">Done</button>
+    </div>
+  `;
+}
+
+function cancelWorkout() {
+  if (state.currentWorkout?.exercises.length > 0) {
+    if (!confirm('Cancel this workout? Progress will be lost.')) return;
+  }
+  state.currentWorkout = null;
+  workoutStartTime = null;
+  saveData(state);
+  render();
+}
+
+function viewWorkout(id) {
+  const w = state.workouts.find(w => w.id === id);
+  if (!w) return;
+  // Simple view in modal-like format
+  document.getElementById('app').innerHTML = `
+    <div style="padding:calc(var(--safe-top) + 16px) 16px 100px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <h1 style="font-size:22px;">${formatDateShort(w.date)}</h1>
+        <button class="btn btn-secondary btn-sm" onclick="render()">Back</button>
+      </div>
+      ${w.exercises.map(e => `
+        <div class="card" style="margin:0 0 10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-weight:600;">${e.name}</span>
+            <span style="color:var(--accent);">${e.sets[0]?.weight || '?'} lbs</span>
+          </div>
+          <div style="font-size:13px;color:var(--text2);margin-top:4px;">${e.sets.length} sets × ${e.sets[0]?.reps || 10} reps</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// ==================== CHARTS ====================
+function drawCharts() {
+  const exercises = ['Chest Press','Bench Press','Pec Fly','Lat Pulldowns','Shoulder Press','Rear Delts','Preacher Curls','Incline Press'];
+  exercises.forEach(name => {
+    const canvas = document.getElementById('chart-' + name.replace(/\s/g, '_'));
+    if (!canvas) return;
+    const data = getExerciseHistory(name).filter(d => d.weight > 0);
+    if (data.length < 2) return;
+    drawLineChart(canvas, data);
+  });
+}
+
+function drawLineChart(canvas, data) {
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+
+  const w = rect.width;
+  const h = rect.height;
+  const pad = { top: 10, right: 10, bottom: 24, left: 40 };
+
+  const weights = data.map(d => d.weight);
+  const minW = Math.min(...weights) - 10;
+  const maxW = Math.max(...weights) + 10;
+
+  const xScale = (i) => pad.left + (i / (data.length - 1)) * (w - pad.left - pad.right);
+  const yScale = (v) => h - pad.bottom - ((v - minW) / (maxW - minW)) * (h - pad.top - pad.bottom);
+
+  // Grid lines
+  ctx.strokeStyle = '#282828';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 4; i++) {
+    const y = pad.top + (i / 3) * (h - pad.top - pad.bottom);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(w - pad.right, y);
+    ctx.stroke();
+
+    const val = Math.round(maxW - (i / 3) * (maxW - minW));
+    ctx.fillStyle = '#666';
+    ctx.font = '11px -apple-system, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(val, pad.left - 6, y + 4);
+  }
+
+  // Line
+  ctx.beginPath();
+  ctx.strokeStyle = '#4ade80';
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = 'round';
+  data.forEach((d, i) => {
+    const x = xScale(i);
+    const y = yScale(d.weight);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // Gradient fill
+  const gradient = ctx.createLinearGradient(0, pad.top, 0, h - pad.bottom);
+  gradient.addColorStop(0, 'rgba(74, 222, 128, 0.2)');
+  gradient.addColorStop(1, 'rgba(74, 222, 128, 0)');
+  ctx.lineTo(xScale(data.length - 1), h - pad.bottom);
+  ctx.lineTo(xScale(0), h - pad.bottom);
+  ctx.closePath();
+  ctx.fillStyle = gradient;
+  ctx.fill();
+
+  // Dots on last point
+  const lastX = xScale(data.length - 1);
+  const lastY = yScale(data[data.length - 1].weight);
+  ctx.beginPath();
+  ctx.arc(lastX, lastY, 4, 0, Math.PI * 2);
+  ctx.fillStyle = '#4ade80';
+  ctx.fill();
+}
+
+// ==================== HELPERS ====================
+function getExerciseHistory(name) {
+  const results = [];
+  const normalized = name.toLowerCase();
+  state.workouts
+    .filter(w => w.completed)
+    .sort((a,b) => a.date.localeCompare(b.date))
+    .forEach(w => {
+      w.exercises.forEach(e => {
+        if (e.name.toLowerCase() === normalized) {
+          const maxWeight = Math.max(...e.sets.map(s => s.weight || 0));
+          results.push({ date: w.date, weight: maxWeight });
+        }
+      });
+    });
+  return results;
+}
+
+function getPersonalRecords() {
+  const prs = {};
+  state.workouts.filter(w => w.completed).forEach(w => {
+    w.exercises.forEach(e => {
+      const maxWeight = Math.max(...e.sets.map(s => s.weight || 0));
+      if (!prs[e.name] || maxWeight > prs[e.name]) {
+        prs[e.name] = maxWeight;
+      }
+    });
+  });
+  return Object.entries(prs)
+    .map(([name, weight]) => ({ name, weight }))
+    .filter(p => p.weight > 0)
+    .sort((a, b) => b.weight - a.weight);
+}
+
+function getStreak() {
+  const now = new Date();
+  let streak = 0;
+  for (let week = 0; week < 52; week++) {
+    const weekStart = new Date(now);
+    weekStart.setDate(now.getDate() - now.getDay() - (week * 7));
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekStart.getDate() + 6);
+    const hasWorkout = state.workouts.some(w => {
+      const d = new Date(w.date);
+      return w.completed && d >= weekStart && d <= weekEnd;
+    });
+    if (hasWorkout) streak++;
+    else break;
+  }
+  return streak;
+}
+
+function formatTime(seconds) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  return `${m}:${String(s).padStart(2,'0')}`;
+}
+
+function formatDate(d) {
+  return d.toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric', year:'numeric' });
+}
+
+function formatDateShort(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00');
+  return d.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' });
+}
+
+function navigate(page) {
+  currentPage = page;
+  render();
+}
+
+// ==================== INIT ====================
+render();
+</script>
+</body>
+</html>
