@@ -17,7 +17,12 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
-body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'SF Pro','Segoe UI',sans-serif; min-height:100vh; padding-top:var(--safe-top); padding-bottom:calc(70px + var(--safe-bottom)); overflow-x:hidden; }
+html.light {
+  --bg: #f5f5f5; --surface: #ffffff; --surface2: #ebebeb; --surface3: #d4d4d4;
+  --text: #1a1a1a; --text2: #666; --accent: #16a34a; --accent2: #15803d;
+  --red: #dc2626; --orange: #ea580c; --blue: #2563eb;
+}
+body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'SF Pro','Segoe UI',sans-serif; min-height:100vh; padding-top:var(--safe-top); padding-bottom:calc(70px + var(--safe-bottom)); overflow-x:hidden; transition:background .3s,color .3s; }
 button { font-family:inherit; border:none; cursor:pointer; background:none; color:var(--text); }
 input, select { font-family:inherit; background:var(--surface2); color:var(--text); border:1px solid var(--surface3); border-radius:10px; padding:12px 14px; font-size:16px; width:100%; outline:none; }
 input:focus, select:focus { border-color:var(--accent); }
@@ -29,9 +34,12 @@ input:focus, select:focus { border-color:var(--accent); }
 .nav svg { width:24px; height:24px; }
 
 /* Header */
-.header { padding:16px 20px 12px; }
-.header h1 { font-size:28px; font-weight:700; }
-.header p { color:var(--text2); font-size:14px; margin-top:2px; }
+.header { padding:16px 20px 12px; display:flex; justify-content:space-between; align-items:flex-start; }
+.header-left h1 { font-size:28px; font-weight:700; }
+.header-left p { color:var(--text2); font-size:14px; margin-top:2px; }
+.header-actions { display:flex; gap:8px; align-items:center; padding-top:4px; }
+.icon-btn { width:36px; height:36px; border-radius:50%; background:var(--surface); display:flex; align-items:center; justify-content:center; border:1px solid var(--surface2); }
+.icon-btn svg { width:18px; height:18px; }
 
 /* Cards */
 .card { background:var(--surface); border-radius:14px; margin:0 16px 12px; padding:16px; }
@@ -103,19 +111,26 @@ input:focus, select:focus { border-color:var(--accent); }
 .tab { padding:8px 16px; border-radius:20px; font-size:13px; font-weight:500; white-space:nowrap; background:var(--surface); color:var(--text2); }
 .tab.active { background:var(--accent); color:var(--bg); }
 
-/* Timer */
-.timer-bar { position:fixed; top:var(--safe-top); left:0; right:0; background:var(--accent); color:var(--bg); display:flex; align-items:center; justify-content:center; gap:8px; padding:10px; font-weight:600; font-size:14px; z-index:90; }
-.timer-bar button { color:var(--bg); font-weight:600; font-size:13px; padding:4px 12px; border-radius:6px; background:rgba(0,0,0,.15); }
+/* Rest Timer */
+.rest-timer-overlay { position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:150; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+html.light .rest-timer-overlay { background:rgba(0,0,0,.7); }
+.rest-timer-circle { position:relative; width:220px; height:220px; }
+.rest-timer-circle svg { transform:rotate(-90deg); width:220px; height:220px; }
+.rest-timer-circle .track { fill:none; stroke:#282828; stroke-width:8; }
+.rest-timer-circle .progress { fill:none; stroke:var(--accent); stroke-width:8; stroke-linecap:round; transition:stroke-dashoffset .3s linear; }
+.rest-timer-time { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.rest-timer-time .seconds { font-size:64px; font-weight:700; color:#f0f0f0; }
+.rest-timer-time .label { font-size:14px; color:#999; margin-top:4px; }
+.rest-timer-actions { display:flex; gap:12px; margin-top:32px; }
+.rest-timer-actions button { padding:12px 28px; border-radius:12px; font-size:15px; font-weight:600; }
+.rest-timer-skip { background:rgba(255,255,255,.1); color:#f0f0f0; }
+.rest-timer-adjust { display:flex; gap:16px; margin-top:20px; }
+.rest-timer-adjust button { color:#999; font-size:14px; font-weight:500; padding:8px 16px; border-radius:8px; background:rgba(255,255,255,.05); }
 
 .hidden { display:none !important; }
 .page { display:none; }
 .page.active { display:block; }
 .search-wrap { margin:0 16px 12px; }
-
-/* Strength chart mini */
-.mini-chart { display:flex; align-items:flex-end; gap:3px; height:40px; margin-top:8px; }
-.mini-bar { flex:1; background:var(--accent); border-radius:2px; min-height:2px; opacity:.6; transition:height .3s; }
-.mini-bar:last-child { opacity:1; }
 
 /* Finish summary */
 .finish-stat { text-align:center; padding:20px 0; }
@@ -127,9 +142,12 @@ input:focus, select:focus { border-color:var(--accent); }
 </head>
 <body>
 <div id="app"></div>
+<div id="rest-timer-root"></div>
 <script>
 // ==================== DATA LAYER ====================
 const STORAGE_KEY = 'lift_data_v2';
+const THEME_KEY = 'lift_theme';
+const REST_KEY = 'lift_rest_duration';
 
 function loadData() {
   try {
@@ -273,9 +291,18 @@ if (!state.workouts || state.workouts.length === 0) {
 }
 let currentPage = 'home';
 let workoutStartTime = null;
-let restTimer = null;
-let restSeconds = 0;
+let timerInterval = null;
 let selectedCategory = 'All';
+
+// Rest timer state
+let restTimerActive = false;
+let restTimerSeconds = 0;
+let restTimerTotal = parseInt(localStorage.getItem(REST_KEY)) || 90;
+let restTimerInterval = null;
+
+// Theme
+let darkMode = localStorage.getItem(THEME_KEY) !== 'light';
+if (!darkMode) document.documentElement.classList.add('light');
 
 // ==================== ICONS ====================
 const icons = {
@@ -287,8 +314,116 @@ const icons = {
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>',
-  minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>',
+  download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
 };
+
+// ==================== REST TIMER ====================
+function startRestTimer() {
+  restTimerActive = true;
+  restTimerSeconds = restTimerTotal;
+  renderRestTimer();
+  if (restTimerInterval) clearInterval(restTimerInterval);
+  restTimerInterval = setInterval(() => {
+    restTimerSeconds--;
+    if (restTimerSeconds <= 0) {
+      stopRestTimer();
+      // Vibrate to alert
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      return;
+    }
+    renderRestTimer();
+  }, 1000);
+}
+
+function stopRestTimer() {
+  restTimerActive = false;
+  if (restTimerInterval) { clearInterval(restTimerInterval); restTimerInterval = null; }
+  document.getElementById('rest-timer-root').innerHTML = '';
+}
+
+function adjustRestDuration(delta) {
+  restTimerTotal = Math.max(15, Math.min(300, restTimerTotal + delta));
+  localStorage.setItem(REST_KEY, restTimerTotal);
+  // If timer is running, adjust remaining proportionally
+  restTimerSeconds = Math.max(0, restTimerSeconds + delta);
+  renderRestTimer();
+}
+
+function renderRestTimer() {
+  const root = document.getElementById('rest-timer-root');
+  const pct = restTimerSeconds / restTimerTotal;
+  const circumference = 2 * Math.PI * 95; // radius 95
+  const offset = circumference * (1 - pct);
+  const mins = Math.floor(restTimerSeconds / 60);
+  const secs = restTimerSeconds % 60;
+  const display = mins > 0 ? `${mins}:${String(secs).padStart(2,'0')}` : `${secs}`;
+
+  root.innerHTML = `
+    <div class="rest-timer-overlay" onclick="if(event.target===this)stopRestTimer()">
+      <div style="text-align:center;">
+        <div style="font-size:14px;color:#999;margin-bottom:16px;font-weight:500;">REST TIMER</div>
+        <div class="rest-timer-circle">
+          <svg viewBox="0 0 220 220">
+            <circle class="track" cx="110" cy="110" r="95"/>
+            <circle class="progress" cx="110" cy="110" r="95"
+              stroke-dasharray="${circumference}"
+              stroke-dashoffset="${offset}"/>
+          </svg>
+          <div class="rest-timer-time">
+            <span class="seconds">${display}</span>
+            <span class="label">${restTimerTotal}s rest</span>
+          </div>
+        </div>
+        <div class="rest-timer-adjust">
+          <button onclick="adjustRestDuration(-15)">-15s</button>
+          <button onclick="adjustRestDuration(-5)">-5s</button>
+          <button onclick="adjustRestDuration(5)">+5s</button>
+          <button onclick="adjustRestDuration(15)">+15s</button>
+        </div>
+        <div class="rest-timer-actions">
+          <button class="rest-timer-skip" onclick="stopRestTimer()">Skip Rest</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ==================== THEME TOGGLE ====================
+function toggleTheme() {
+  darkMode = !darkMode;
+  document.documentElement.classList.toggle('light', !darkMode);
+  localStorage.setItem(THEME_KEY, darkMode ? 'dark' : 'light');
+  // Update theme-color meta tag
+  document.querySelector('meta[name="theme-color"]').content = darkMode ? '#0a0a0a' : '#f5f5f5';
+  render();
+}
+
+// ==================== CSV EXPORT ====================
+function exportCSV() {
+  const rows = [['Date','Exercise','Sets','Weight (lbs)','Reps']];
+  const workouts = [...state.workouts].filter(w => w.completed).sort((a,b) => a.date.localeCompare(b.date));
+  workouts.forEach(w => {
+    w.exercises.forEach(ex => {
+      const completedSets = ex.sets.filter(s => s.done);
+      const maxWeight = completedSets.length > 0 ? Math.max(...completedSets.map(s => s.weight)) : (ex.sets[0]?.weight || 0);
+      const avgReps = completedSets.length > 0 ? Math.round(completedSets.reduce((a,s) => a + s.reps, 0) / completedSets.length) : (ex.sets[0]?.reps || 10);
+      rows.push([w.date, ex.name, ex.sets.length, maxWeight, avgReps]);
+    });
+  });
+
+  const csv = rows.map(r => r.map(c => typeof c === 'string' && c.includes(',') ? `"${c}"` : c).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `lift-workouts-${new Date().toISOString().split('T')[0]}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
 
 // ==================== RENDER ====================
 function render() {
@@ -329,17 +464,20 @@ function renderHome() {
 
   const lastWorkout = state.workouts.filter(w => w.completed).sort((a,b) => b.date.localeCompare(a.date))[0];
   const daysSince = lastWorkout ? Math.floor((Date.now() - new Date(lastWorkout.date).getTime()) / 86400000) : 0;
-
-  // Get current streak
   const streak = getStreak();
-
-  // PRs
   const prs = getPersonalRecords();
 
   return `
     <div class="header">
-      <h1>Lift</h1>
-      <p>${formatDate(new Date())}</p>
+      <div class="header-left">
+        <h1>Lift</h1>
+        <p>${formatDate(new Date())}</p>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" onclick="toggleTheme()" title="Toggle theme">
+          ${darkMode ? icons.sun : icons.moon}
+        </button>
+      </div>
     </div>
     <div style="padding:0 16px 12px">
       <button class="btn btn-primary" onclick="startWorkout()" style="font-size:17px;padding:16px;">
@@ -410,7 +548,10 @@ function renderActiveWorkout() {
       <div style="background:var(--surface2);border-radius:4px;height:6px;overflow:hidden;">
         <div style="background:var(--accent);height:100%;width:${totalSets?Math.round(doneSets/totalSets*100):0}%;border-radius:4px;transition:width .3s;"></div>
       </div>
-      <div style="font-size:12px;color:var(--text2);margin-top:4px;">${doneSets}/${totalSets} sets complete</div>
+      <div style="display:flex;justify-content:space-between;margin-top:4px;">
+        <span style="font-size:12px;color:var(--text2);">${doneSets}/${totalSets} sets complete</span>
+        <button onclick="startRestTimer()" style="font-size:12px;color:var(--accent);font-weight:600;">Rest Timer (${restTimerTotal}s)</button>
+      </div>
     </div>
     ${w.exercises.map((ex, ei) => `
       <div class="workout-exercise">
@@ -450,8 +591,15 @@ function renderProgress() {
   const exercises = ['Chest Press','Bench Press','Pec Fly','Lat Pulldowns','Shoulder Press','Rear Delts','Preacher Curls','Incline Press'];
   return `
     <div class="header">
-      <h1>Progress</h1>
-      <p>Strength trends over time</p>
+      <div class="header-left">
+        <h1>Progress</h1>
+        <p>Strength trends over time</p>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" onclick="toggleTheme()" title="Toggle theme">
+          ${darkMode ? icons.sun : icons.moon}
+        </button>
+      </div>
     </div>
     ${exercises.map(name => {
       const data = getExerciseHistory(name);
@@ -490,8 +638,18 @@ function renderHistory() {
 
   return `
     <div class="header">
-      <h1>History</h1>
-      <p>${workouts.length} workouts logged</p>
+      <div class="header-left">
+        <h1>History</h1>
+        <p>${workouts.length} workouts logged</p>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" onclick="exportCSV()" title="Export CSV">
+          ${icons.download}
+        </button>
+        <button class="icon-btn" onclick="toggleTheme()" title="Toggle theme">
+          ${darkMode ? icons.sun : icons.moon}
+        </button>
+      </div>
     </div>
     ${Object.entries(grouped).map(([month, ws]) => `
       <div class="history-date">${month} (${ws.length})</div>
@@ -523,8 +681,7 @@ function startWorkout() {
   workoutStartTime = Date.now();
   saveData(state);
   render();
-  // Start timer
-  setInterval(updateTimer, 1000);
+  timerInterval = setInterval(updateTimer, 1000);
   showExercisePicker();
 }
 
@@ -657,9 +814,12 @@ function toggleSet(ei, si) {
   const set = state.currentWorkout.exercises[ei].sets[si];
   set.done = !set.done;
   saveData(state);
-  // Haptic feedback
   if (navigator.vibrate) navigator.vibrate(set.done ? 30 : 15);
   render();
+  // Auto-start rest timer when checking off a set
+  if (set.done) {
+    startRestTimer();
+  }
 }
 
 function addSet(ei) {
@@ -785,9 +945,8 @@ function finishWorkout() {
   state.workouts.push(w);
   state.currentWorkout = null;
   workoutStartTime = null;
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
   saveData(state);
-
-  // Show summary
   showFinishSummary(w);
 }
 
@@ -837,6 +996,7 @@ function cancelWorkout() {
   }
   state.currentWorkout = null;
   workoutStartTime = null;
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
   saveData(state);
   render();
 }
@@ -844,7 +1004,6 @@ function cancelWorkout() {
 function viewWorkout(id) {
   const w = state.workouts.find(w => w.id === id);
   if (!w) return;
-  // Simple view in modal-like format
   document.getElementById('app').innerHTML = `
     <div style="padding:calc(var(--safe-top) + 16px) 16px 100px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
@@ -895,8 +1054,12 @@ function drawLineChart(canvas, data) {
   const xScale = (i) => pad.left + (i / (data.length - 1)) * (w - pad.left - pad.right);
   const yScale = (v) => h - pad.bottom - ((v - minW) / (maxW - minW)) * (h - pad.top - pad.bottom);
 
+  const gridColor = darkMode ? '#282828' : '#d4d4d4';
+  const labelColor = darkMode ? '#666' : '#999';
+  const accentColor = darkMode ? '#4ade80' : '#16a34a';
+
   // Grid lines
-  ctx.strokeStyle = '#282828';
+  ctx.strokeStyle = gridColor;
   ctx.lineWidth = 1;
   for (let i = 0; i < 4; i++) {
     const y = pad.top + (i / 3) * (h - pad.top - pad.bottom);
@@ -906,7 +1069,7 @@ function drawLineChart(canvas, data) {
     ctx.stroke();
 
     const val = Math.round(maxW - (i / 3) * (maxW - minW));
-    ctx.fillStyle = '#666';
+    ctx.fillStyle = labelColor;
     ctx.font = '11px -apple-system, sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText(val, pad.left - 6, y + 4);
@@ -914,7 +1077,7 @@ function drawLineChart(canvas, data) {
 
   // Line
   ctx.beginPath();
-  ctx.strokeStyle = '#4ade80';
+  ctx.strokeStyle = accentColor;
   ctx.lineWidth = 2.5;
   ctx.lineJoin = 'round';
   data.forEach((d, i) => {
@@ -927,20 +1090,20 @@ function drawLineChart(canvas, data) {
 
   // Gradient fill
   const gradient = ctx.createLinearGradient(0, pad.top, 0, h - pad.bottom);
-  gradient.addColorStop(0, 'rgba(74, 222, 128, 0.2)');
-  gradient.addColorStop(1, 'rgba(74, 222, 128, 0)');
+  gradient.addColorStop(0, darkMode ? 'rgba(74, 222, 128, 0.2)' : 'rgba(22, 163, 74, 0.15)');
+  gradient.addColorStop(1, darkMode ? 'rgba(74, 222, 128, 0)' : 'rgba(22, 163, 74, 0)');
   ctx.lineTo(xScale(data.length - 1), h - pad.bottom);
   ctx.lineTo(xScale(0), h - pad.bottom);
   ctx.closePath();
   ctx.fillStyle = gradient;
   ctx.fill();
 
-  // Dots on last point
+  // Last point dot
   const lastX = xScale(data.length - 1);
   const lastY = yScale(data[data.length - 1].weight);
   ctx.beginPath();
   ctx.arc(lastX, lastY, 4, 0, Math.PI * 2);
-  ctx.fillStyle = '#4ade80';
+  ctx.fillStyle = accentColor;
   ctx.fill();
 }
 
